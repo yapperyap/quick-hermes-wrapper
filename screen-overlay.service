@@ -5,7 +5,7 @@ PartOf=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/home/user/Documents/Projects/screen-overlay/launcher.sh
+ExecStart=${PROJECT_DIR}/launcher.sh
 Restart=on-failure
 RestartSec=2
 Environment=DISPLAY=:1

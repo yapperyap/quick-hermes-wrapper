@@ -5,7 +5,7 @@ Requires=screen-overlay.service
 
 [Service]
 Type=exec
-ExecStart=/home/user/Documents/Projects/screen-overlay/hotkey_daemon.py
+ExecStart=${PROJECT_DIR}/hotkey_daemon.py
 Restart=on-failure
 RestartSec=2
 # Needs access to /dev/input/event* - user must be in 'input' group
