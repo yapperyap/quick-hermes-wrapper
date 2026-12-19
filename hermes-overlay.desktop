@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Hermes Overlay
+Comment=Open the click-through Hermes question bar
+Exec=/home/user/Documents/Projects/screen-overlay/overlay-cli --open
+Icon=system-search
+Terminal=false
+Categories=Utility;

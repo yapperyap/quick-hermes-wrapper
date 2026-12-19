@@ -1,0 +1,21 @@
+[Unit]
+Description=Screen Overlay Application
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/home/user/Documents/Projects/screen-overlay/launcher.sh
+Restart=on-failure
+RestartSec=2
+Environment=DISPLAY=:1
+Environment=WAYLAND_DISPLAY=wayland-1
+Environment=XDG_CURRENT_DESKTOP=KDE
+Environment=XDG_SESSION_TYPE=wayland
+Environment=LD_PRELOAD=/usr/lib/libgtk4-layer-shell.so
+
+# DBus access - this tells systemd to wait for this name to appear
+BusName=com.github.ScreenOverlay
+
+[Install]
+WantedBy=graphical-session.target

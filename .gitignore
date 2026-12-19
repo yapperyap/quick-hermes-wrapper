@@ -1,0 +1,37 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual env
+.venv/
+venv/
+ENV/
+
+# Node modules
+node_modules/
+
+# Build output
+dist/*.AppImage
+dist/*.part
+packaging/build/
+packaging/downloads/
+
+# Application data (user-specific)
+data/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Hermes state
+.hermes/

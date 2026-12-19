@@ -1,0 +1,53 @@
+#!/usr/bin/python3
+"""Send a control request to the running overlay."""
+import argparse
+import asyncio
+import sys
+
+from dbus_next import Message, MessageType
+from dbus_next.aio import MessageBus
+
+
+COMMANDS = {'show': 'Show', 'hide': 'Hide', 'toggle': 'Toggle',
+            'prompt': 'Prompt', 'open': 'Open', 'prompt_clean': 'PromptClean', 'preferences': 'Preferences',
+            'keybindings': 'Keybindings', 'quit': 'Quit', 'state': 'GetState', 'text': 'SetText'}
+
+
+def options():
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    for name in COMMANDS:
+        if name == 'text':
+            group.add_argument('--text', nargs='+', metavar='TEXT')
+        else:
+            group.add_argument(f'--{name.replace("_", "-")}', dest=name, action='store_true')
+    return parser.parse_args()
+
+
+async def main(args):
+    command = next(name for name in COMMANDS if getattr(args, name))
+    bus = None
+    try:
+        bus = await MessageBus().connect()
+        reply = await asyncio.wait_for(bus.call(Message(
+            destination='com.github.ScreenOverlay', path='/com/github/ScreenOverlay/Control',
+            interface='com.github.ScreenOverlay', member=COMMANDS[command],
+            signature='s' if command == 'text' else '',
+            body=[' '.join(args.text)] if command == 'text' else [],
+        )), timeout=3)
+        if reply.message_type == MessageType.ERROR:
+            print('Overlay request failed: ' + (str(reply.body[0]) if reply.body else reply.error_name), file=sys.stderr)
+            return 1
+        if command == 'state':
+            print(reply.body[0])
+        return 0
+    except Exception as error:
+        print(f'Could not reach the overlay: {error}', file=sys.stderr)
+        return 1
+    finally:
+        if bus is not None:
+            bus.disconnect()
+
+
+if __name__ == '__main__':
+    sys.exit(asyncio.run(main(options())))

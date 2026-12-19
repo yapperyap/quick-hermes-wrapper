@@ -1,0 +1,82 @@
+#!/bin/bash
+# Hermes Overlay AppImage entry point.
+#   (no args)           open the question bar if the overlay runs, otherwise start the overlay
+#   --service           run the overlay in the foreground (used by the systemd user service)
+#   --prompt, --prompt-clean, --show, --hide, --toggle, --state, --text TEXT
+#                       control a running overlay (same as overlay-cli)
+#   --selftest          check the bundled runtime and print JSON
+#   --install [opts]    install this AppImage for the current user (see --install --help)
+#   --uninstall [opts]  remove it (--purge also deletes chats, history and settings)
+#   --repair            diagnose and fix the installation
+#   --version
+set -euo pipefail
+HERE="$(dirname "$(readlink -f "$0")")"
+APP="$HERE/opt/app"
+ARCH_LIB="$HERE/usr/lib/x86_64-linux-gnu"
+self="${APPIMAGE:-$HERE/AppRun}"
+
+# These act on the host, so they run before any of the bundled runtime is put on the environment.
+case "${1:-}" in
+    --install|--uninstall|--repair)
+        action="${1#--}"; shift
+        exec env HERMES_OVERLAY_SOURCE_APPIMAGE="$self" bash "$APP/scripts/$action.sh" "$@" ;;
+    --version) cat "$HERE/usr/share/hermes-overlay/VERSION"; exit 0 ;;
+    --help|-h) sed -n '2,12p' "$0"; exit 0 ;;
+esac
+
+# Remember the host's values so host programs (the hermes CLI) get them back; see host_env.py.
+# A nested call (the overlay starting another copy of itself) keeps the first record.
+if [[ -z "${HERMES_OVERLAY_APPDIR:-}" ]]; then
+    unset_list=""
+    for name in PYTHONHOME PYTHONPATH PYTHONNOUSERSITE PYTHONDONTWRITEBYTECODE LD_LIBRARY_PATH \
+                GI_TYPELIB_PATH XDG_DATA_DIRS GDK_PIXBUF_MODULE_FILE GDK_PIXBUF_MODULEDIR \
+                GIO_MODULE_DIR GSETTINGS_BACKEND GTK_PATH GTK_EXE_PREFIX GTK_DATA_PREFIX SCREEN_OVERLAY_NODE; do
+        if [[ -v $name ]]; then export "HERMES_OVERLAY_ORIG_$name=${!name}"; else unset_list+="$name "; fi
+    done
+    export HERMES_OVERLAY_UNSET="$unset_list"
+fi
+
+export HERMES_OVERLAY_APPDIR="$HERE"
+export PYTHONHOME="$HERE/usr" PYTHONPATH="$APP" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+export LD_LIBRARY_PATH="$ARCH_LIB:$HERE/usr/lib${HERMES_OVERLAY_ORIG_LD_LIBRARY_PATH:+:$HERMES_OVERLAY_ORIG_LD_LIBRARY_PATH}"
+export GI_TYPELIB_PATH="$ARCH_LIB/girepository-1.0"
+export XDG_DATA_DIRS="$HERE/usr/share:${HERMES_OVERLAY_ORIG_XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export GIO_MODULE_DIR="$HERE/usr/lib/gio-modules-empty"   # never load host GIO modules built for another GLib
+# Without dconf, GLib would fall back to a keyfile in ~/.config/glib-2.0; the overlay keeps no GTK settings.
+export GSETTINGS_BACKEND=memory
+export GTK_PATH="$HERE/usr/lib/gtk-4.0" GTK_EXE_PREFIX="$HERE/usr" GTK_DATA_PREFIX="$HERE/usr"
+export SCREEN_OVERLAY_NODE="$HERE/usr/bin/node"
+
+# The pixbuf loader cache needs absolute paths, which change with every AppImage mount. Each mount
+# gets its own file: a shared one is overwritten by short-lived CLI calls whose mount then vanishes,
+# and the long-running overlay loses its SVG loader (blank icons).
+loaders_dir="$ARCH_LIB/gdk-pixbuf-2.0/2.10.0/loaders"
+cache_dir="${XDG_RUNTIME_DIR:-/tmp}/hermes-overlay-$(id -u)"
+mkdir -p -m 700 "$cache_dir"
+rm -f "$cache_dir/loaders.cache"                       # the old shared file
+for old in "$cache_dir"/loaders-*.cache; do            # caches of mounts that are gone
+    [[ -e "$old" ]] || continue
+    dir="$(sed -n '1s/^# APPDIR=//p' "$old" 2>/dev/null || true)"   # another copy may remove it meanwhile
+    [[ -n "$dir" && -d "$dir" ]] || rm -f "$old"
+done
+cache_file="$cache_dir/loaders-$(printf '%s' "$HERE" | cksum | cut -d' ' -f1).cache"
+if [[ ! -s "$cache_file" ]]; then
+    { echo "# APPDIR=$HERE"; sed "s|@LOADERS@|$loaders_dir|g" "$HERE/usr/share/hermes-overlay/loaders.cache.in"; } > "$cache_file.$$"
+    mv -f "$cache_file.$$" "$cache_file"
+fi
+export GDK_PIXBUF_MODULE_FILE="$cache_file" GDK_PIXBUF_MODULEDIR="$loaders_dir"
+
+PY=("$HERE/usr/bin/python3" -s)
+# gtk4-layer-shell must load before libwayland-client; see the project README.
+PRELOAD="$ARCH_LIB/libgtk4-layer-shell.so.0"
+
+run_overlay() { LD_PRELOAD="$PRELOAD" exec "${PY[@]}" "$APP/overlay.py" "$@"; }
+run_cli() { exec "${PY[@]}" "$APP/overlay-cli" "$@"; }
+running() { "${PY[@]}" "$APP/overlay-cli" --state >/dev/null 2>&1; }
+
+case "${1:-}" in
+    --service) shift; run_overlay "$@" ;;
+    --selftest) shift; LD_PRELOAD="$PRELOAD" exec "${PY[@]}" "$APP/selftest.py" "$@" ;;
+    "") if running; then run_cli --open; else run_overlay; fi ;;
+    *) run_cli "$@" ;;
+esac

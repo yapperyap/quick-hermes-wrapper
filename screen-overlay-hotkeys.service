@@ -1,0 +1,15 @@
+[Unit]
+Description=Screen Overlay Hotkey Daemon (evdev)
+After=screen-overlay.service
+Requires=screen-overlay.service
+
+[Service]
+Type=exec
+ExecStart=/home/user/Documents/Projects/screen-overlay/hotkey_daemon.py
+Restart=on-failure
+RestartSec=2
+# Needs access to /dev/input/event* - user must be in 'input' group
+# Alternatively, use KDE global shortcuts instead (see README)
+
+[Install]
+WantedBy=default.target

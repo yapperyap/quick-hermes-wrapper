@@ -1,0 +1,10 @@
+{
+  "name": "screen-overlay-math",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-only MathJax SVG rendering for the GTK screen overlay",
+  "dependencies": {
+    "jsdom": "^31.0.1",
+    "mathjax-full": "3.2.2"
+  }
+}

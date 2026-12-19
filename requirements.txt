@@ -1,0 +1,6 @@
+# System packages (Arch Linux):
+# sudo pacman -S gtk4 gtk4-layer-shell python-gobject python-dbus-next python-evdev
+
+# Python packages (if using venv):
+dbus-next
+evdev
