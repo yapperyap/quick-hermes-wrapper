@@ -1,4 +1,4 @@
-# Hermes Overlay
+# Quick Hermes Wrapper
 
 A small translucent question bar that sits at the bottom of your screen. Ask Hermes a question, get an answer in a click-through overlay. Works on Linux (GTK4/layer-shell), Windows, and macOS (tkinter backend — no Wayland required).
 
